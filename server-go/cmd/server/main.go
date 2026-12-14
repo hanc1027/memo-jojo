@@ -29,7 +29,9 @@ func main() {
 	srv := server.NewServer(repo)
 
 	// 4. 把 Server 包成 HTTP handler（產生的程式碼幫你處理解析參數、寫出 JSON）
-	handler := api.NewStrictHandler(srv, nil)
+	handler := api.NewStrictHandlerWithOptions(srv, nil, api.StrictHTTPServerOptions{
+		ResponseErrorHandlerFunc: server.InternalErrorHandler, // handler 回傳 error 時用這個處理
+	})
 
 	// 5. 建立 router，並註冊所有路由
 	r := chi.NewRouter()
