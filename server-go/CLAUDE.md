@@ -98,8 +98,8 @@ Node 版位置：`server/src/cache/redis.ts`、`server/src/memos/*.ts`。Go 版�
 | 2 | `internal/db/pool.go`：GORM 連線（`requireEnv`、`buildDSN`、`NewConnection`，含連線池設定） | 完成，`go build`/`go vet` 通過 |
 | 2.5 | （可選）啟動階段的連線 retry，應對 docker-compose DB container 還沒 ready 的情況 | 未開始，討論完但先擱置，之後再決定要不要做 |
 | 3 | `internal/memos/`：GORM model + CRUD，依操作拆檔 | 完成 |
-| 4 | `internal/server/`：實作 `StrictServerInterface` | **下一步** |
-| 5 | `cmd/server/main.go`：組裝啟動 | 未開始 |
+| 4 | `internal/server/`：實作 `StrictServerInterface`（6 支 API + `errors.go` 的共用 404 body + 編譯期介面檢查） | 完成，`go build`/`go vet` 通過 |
+| 5 | `cmd/server/main.go`：組裝啟動 | **下一步** |
 | 6 | 錯誤處理策略（對應 Node 版 `errorHandler`，含 Repository 層的 log 統一收斂到這裡）+ graceful shutdown（對應 Node 版 SIGTERM/SIGINT 處理）+ logger（slog） | 未開始 |
 | 7 | `internal/cache/`：Redis 快取，照上方「Redis 快取設計」 | 未開始 |
 | 8 | 第二階段：Redis 當資料庫 | 未開始 |
