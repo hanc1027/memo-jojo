@@ -8,6 +8,10 @@ import (
 	"memo-server/internal/memos"
 )
 
+// 編譯期檢查：*Server 沒有實作完整個 StrictServerInterface，就會編譯失敗
+var _ api.StrictServerInterface = (*Server)(nil)
+
+
 // Server 裡面放著 repo，之後每個 API 函式都透過 s.repo 存取 DB
 type Server struct {
 	repo *memos.Repository
@@ -28,6 +32,12 @@ func toAPIMemo(m memos.Memo) api.Memo {
 		UpdatedAt: m.UpdatedAt,
 	}
 }
+
+// 健康檢查
+func (s *Server) HealthCheck(ctx context.Context, request api.HealthCheckRequestObject) (api.HealthCheckResponseObject, error) {
+	return api.HealthCheck200JSONResponse{Success: true}, nil
+}
+
 
 // 取得全部的 memos
 func (s *Server) GetMemos(ctx context.Context, request api.GetMemosRequestObject) (api.GetMemosResponseObject, error) {
