@@ -11,6 +11,7 @@ import (
 	"memo-server/internal/server"
 
 	"github.com/go-chi/chi/v5"
+	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
 func main() {
@@ -32,6 +33,17 @@ func main() {
 
 	// 5. 建立 router，並註冊所有路由
 	r := chi.NewRouter()
+
+	// 掛middleware，檢查請求是否符合 openapi.yaml 的規範 (ex. minLength、maxLength)
+	spec, err := api.GetSpec() // 取得嵌在程式裡的 openapi.yaml
+	if err != nil {
+		log.Fatalf("Load OpenAPI spec failed: %v", err)
+	}
+	spec.Servers = nil // 不檢查請求的主機名稱
+	r.Use(nethttpmiddleware.OapiRequestValidatorWithOptions(spec, &nethttpmiddleware.Options{
+	ErrorHandlerWithOpts: server.ValidationErrorHandler, // 傳函式本身，不加 ()
+}))
+
 	api.HandlerFromMux(handler, r)
 
 	// 6. 啟動 server
