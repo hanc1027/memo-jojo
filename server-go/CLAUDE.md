@@ -38,10 +38,10 @@ server-go/
 │   │   ├── update.go        # Update()（完成)
 │   │   ├── remove.go        # Remove()（完成)
 │   │   └── list_test.go     # 整合測試，接真實 DB
-│   ├── server/server.go     # 實作 api.StrictServerInterface（待寫）
+│   ├── server/              # server.go、errors.go、logger.go（完成）
 │   └── cache/               # Redis 快取（之後加入，對應 server/src/cache/redis.ts）
 └── cmd/
-    └── server/main.go       # 組裝 db + server + chi router + middleware，對應 src/index.ts（待寫）
+    └── server/main.go       # 組裝 db + server + chi router + middleware，對應 src/index.ts（完成）
 ```
 
 附註：`cmd/server/` 多一層是 Go 社群慣例（Standard Go Project Layout），因為 `package main` 會被編成執行檔、檔名=資料夾名，每個可執行檔要有獨立資料夾；若確定只會有一個執行檔，也可以簡化成 `cmd/server-go/main.go` 或直接放根目錄。
@@ -99,9 +99,9 @@ Node 版位置：`server/src/cache/redis.ts`、`server/src/memos/*.ts`。Go 版�
 | 2.5 | （可選）啟動階段的連線 retry，應對 docker-compose DB container 還沒 ready 的情況 | 未開始，討論完但先擱置，之後再決定要不要做 |
 | 3 | `internal/memos/`：GORM model + CRUD，依操作拆檔 | 完成 |
 | 4 | `internal/server/`：實作 `StrictServerInterface`（6 支 API + `errors.go` 的共用 404 body + 編譯期介面檢查） | 完成，`go build`/`go vet` 通過 |
-| 5 | `cmd/server/main.go`：組裝啟動 | **下一步** |
-| 6 | 錯誤處理策略（對應 Node 版 `errorHandler`，含 Repository 層的 log 統一收斂到這裡）+ graceful shutdown（對應 Node 版 SIGTERM/SIGINT 處理）+ logger（slog） | 未開始 |
-| 7 | `internal/cache/`：Redis 快取，照上方「Redis 快取設計」 | 未開始 |
+| 5 | `cmd/server/main.go`：組裝啟動（含 OpenAPI 請求驗證 middleware） | 完成 |
+| 6 | 錯誤處理（驗證錯誤與 500 的 JSON 格式）+ graceful shutdown + logger（slog、請求紀錄 middleware） | 完成 |
+| 7 | `internal/cache/`：Redis 快取，照上方「Redis 快取設計」。7-1 連線、7-2 get/set/del、7-3 接 API、7-4 穿透/雪崩/擊穿 | 進行中（7-1） |
 | 8 | 第二階段：Redis 當資料庫 | 未開始 |
 
 附註：Redis 快取先在 Node 版（`server/`）學習實作完成（2026-11-25），之後的新功能都在 Go 版做。

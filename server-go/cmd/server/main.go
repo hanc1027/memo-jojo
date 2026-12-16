@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"memo-server/internal/api"
+	"memo-server/internal/cache"
 	"memo-server/internal/db"
 	"memo-server/internal/memos"
 	"memo-server/internal/server"
@@ -28,7 +29,7 @@ func main() {
 	conn, err := db.NewConnection()
 	if err != nil {
 		slog.Error("Database connection failed", "error", err) // 印出錯誤訊息
-		os.Exit(1) // 結束程式，回傳非 0 表示異常
+		os.Exit(1)                                             // 結束程式，回傳非 0 表示異常
 	}
 	slog.Info("database connected")
 
@@ -37,6 +38,18 @@ func main() {
 
 	// 3. 把 Repository 放進 Server
 	srv := server.NewServer(repo)
+
+	// 3-1. Redis 連不上只警告，不結束程式（降級：直接查 DB）
+	rdb := cache.NewClient()
+	defer rdb.Close()
+
+	pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer pingCancel()
+	if err := rdb.Ping(pingCtx).Err(); err != nil {
+		slog.Warn("redis unavailable", "error", err)
+	} else {
+		slog.Info("redis connected")
+	}
 
 	// 4. 把 Server 包成 HTTP handler（產生的程式碼幫你處理解析參數、寫出 JSON）
 	handler := api.NewStrictHandlerWithOptions(srv, nil, api.StrictHTTPServerOptions{
