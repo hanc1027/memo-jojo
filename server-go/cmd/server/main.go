@@ -45,6 +45,7 @@ func main() {
 
 	// 5. 建立 router，並註冊所有路由
 	r := chi.NewRouter()
+	r.Use(server.RequestLogger) // 記錄每個請求的 log
 
 	// 掛middleware，檢查請求是否符合 openapi.yaml 的規範 (ex. minLength、maxLength)
 	spec, err := api.GetSpec() // 取得嵌在程式裡的 openapi.yaml
