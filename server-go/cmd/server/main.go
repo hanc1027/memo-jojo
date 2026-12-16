@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,12 +20,17 @@ import (
 )
 
 func main() {
+	// 0. 設定全域 logger，輸出 JSON 格式
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
 	// 1. 建立 DB 連線池（整個程式只呼叫這一次）
 	conn, err := db.NewConnection()
 	if err != nil {
-		log.Fatalf("Database connection failed: %v", err) // 印出錯誤訊息並結束程式
+		slog.Error("Database connection failed", "error", err) // 印出錯誤訊息
+		os.Exit(1) // 結束程式，回傳非 0 表示異常
 	}
-	log.Println("Database connected.")
+	slog.Info("database connected")
 
 	// 2. 把連線放進 Repository
 	repo := memos.NewRepository(conn)
@@ -44,7 +49,8 @@ func main() {
 	// 掛middleware，檢查請求是否符合 openapi.yaml 的規範 (ex. minLength、maxLength)
 	spec, err := api.GetSpec() // 取得嵌在程式裡的 openapi.yaml
 	if err != nil {
-		log.Fatalf("Load OpenAPI spec failed: %v", err)
+		slog.Error("Load OpenAPI spec failed", "error", err)
+		os.Exit(1)
 	}
 	spec.Servers = nil // 不檢查請求的主機名稱
 	r.Use(nethttpmiddleware.OapiRequestValidatorWithOptions(spec, &nethttpmiddleware.Options{
@@ -62,10 +68,11 @@ func main() {
 
 	// 使用 goroutine 啟動 server，這樣程式才不會被阻塞
 	go func() {
-		log.Printf("server listening on %s", port)
+		slog.Info("server listening", "port", port)
 		// 呼叫 Shutdown 後會回傳 ErrServerClosed，這是正常結束
 		if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("Server failed: %v", err)
+			slog.Error("Server failed", "error", err)
+			os.Exit(1) // 結束程式，回傳非 0 表示異常
 		}
 	}()
 
@@ -75,24 +82,24 @@ func main() {
 	defer stop()
 	// 在這裡等，訊號來了才往下
 	<-ctx.Done()
-	log.Println("shutting down...")
+	slog.Info("shutting down...")
 
 	// 8. 關閉 HTTP server，最多等 8 秒
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	// 提早做完時，把計時器收掉
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
-		log.Printf("Shutdown failed: %v", err)
+		slog.Error("Shutdown failed", "error", err)
 	}
 
 	// 9. 關閉 DB 連線池
 	sqlDB, err := conn.DB() // 從 GORM 拿出底層的連線池
 	if err != nil {
-		log.Printf("Get DB failed: %v", err)
+		slog.Error("Get DB failed", "error", err)
 		return
 	}
 	if err := sqlDB.Close(); err != nil {
-		log.Printf("Close DB failed: %v", err)
+		slog.Error("Close DB failed", "error", err)
 	}
-	log.Println("bye.")
+	slog.Info("bye.")
 }
