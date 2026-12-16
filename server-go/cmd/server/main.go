@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"memo-server/internal/api"
 	"memo-server/internal/db"
@@ -43,18 +48,51 @@ func main() {
 	}
 	spec.Servers = nil // 不檢查請求的主機名稱
 	r.Use(nethttpmiddleware.OapiRequestValidatorWithOptions(spec, &nethttpmiddleware.Options{
-	ErrorHandlerWithOpts: server.ValidationErrorHandler, // 傳函式本身，不加 ()
-}))
+		ErrorHandlerWithOpts: server.ValidationErrorHandler, // 傳函式本身，不加 ()
+	}))
 
 	api.HandlerFromMux(handler, r)
 
-	// 6. 啟動 server
+	// 6. 啟動 server（放在背景跑）
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "3000"
 	}
-	log.Printf("server listening on %s", port)
-	if err := http.ListenAndServe(":"+port, r); err != nil {
-		log.Fatalf("Server failed: %v", err)
+	httpServer := &http.Server{Addr: ":" + port, Handler: r}
+
+	// 使用 goroutine 啟動 server，這樣程式才不會被阻塞
+	go func() {
+		log.Printf("server listening on %s", port)
+		// 呼叫 Shutdown 後會回傳 ErrServerClosed，這是正常結束
+		if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("Server failed: %v", err)
+		}
+	}()
+
+	// 7. 等停止訊號（Ctrl+C 或 docker stop）
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM) // 登記：要監聽 Ctrl+C 或 docker stop 的訊號
+	// 函式結束前取消登記
+	defer stop()
+	// 在這裡等，訊號來了才往下
+	<-ctx.Done()
+	log.Println("shutting down...")
+
+	// 8. 關閉 HTTP server，最多等 8 秒
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	// 提早做完時，把計時器收掉
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Shutdown failed: %v", err)
 	}
+
+	// 9. 關閉 DB 連線池
+	sqlDB, err := conn.DB() // 從 GORM 拿出底層的連線池
+	if err != nil {
+		log.Printf("Get DB failed: %v", err)
+		return
+	}
+	if err := sqlDB.Close(); err != nil {
+		log.Printf("Close DB failed: %v", err)
+	}
+	log.Println("bye.")
 }
